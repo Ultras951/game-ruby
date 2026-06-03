@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rainbow Ruby 2D Adventure</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(to bottom, #ff99c8, #fcf6bd);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        h1 {
+            color: #ff007f;
+            text-shadow: 2px 2px white;
+            margin-bottom: 10px;
+            font-size: 2rem;
+            text-align: center;
+        }
+
+        p {
+            color: #555;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        /* Area Game / Canvas */
+        #gameArea {
+            width: 800px;
+            height: 400px;
+            background: linear-gradient(to bottom, #a0c4ff, #c1ece4);
+            position: relative;
+            overflow: hidden;
+            border: 6px solid #ffc6ff;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        /* Tanah/Ground tempat Ruby berlari */
+        #ground {
+            width: 100%;
+            height: 40px;
+            background-color: #bdb2ff;
+            position: absolute;
+            bottom: 0;
+            border-top: 4px solid #9bf6ff;
+        }
+
+        /* Karakter Ruby (Kotak Pink + Rambut Merah & Emoji) */
+        #ruby {
+            width: 45px;
+            height: 55px;
+            background-color: #ff007f;
+            border-radius: 8px 8px 0 0;
+            position: absolute;
+            bottom: 40px;
+            left: 80px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            box-shadow: inset 0 8px 0 #ff52a0, 0 4px 6px rgba(0,0,0,0.1);
+            transition: bottom 0.1s ease;
+        }
+
+        /* Choco si Beruang Teddy (Sebagai item score) */
+        #choco {
+            width: 40px;
+            height: 40px;
+            position: absolute;
+            bottom: 45px;
+            right: -50px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 28px;
+        }
+
+        /* Rintangan/Musuh Kertas Berputar (Kiki) */
+        #obstacle {
+            width: 35px;
+            height: 35px;
+            background-color: #ffadad;
+            border-radius: 50px;
+            position: absolute;
+            bottom: 40px;
+            right: -40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 20px;
+            border: 2px dashed #ff4d4d;
+        }
+
+        /* UI Papan Skor */
+        #scoreBoard {
+            position: absolute;
+            top: 15px;
+            left: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #fff;
+            background-color: rgba(255, 0, 127, 0.6);
+            padding: 8px 15px;
+            border-radius: 20px;
+        }
+
+        /* Tombol Game Over */
+        #gameOverScreen {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 10;
+        }
+
+        #restartBtn {
+            margin-top: 15px;
+            padding: 10px 25px;
+            background-color: #ff007f;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(255, 0, 127, 0.4);
+        }
+
+        #restartBtn:hover {
+            background-color: #ff3399;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Rainbow Ruby: Rainbow Village Dash! 🌈</h1>
+    <p>Tekan tombol [ SPASI ] atau [ KLIK SCREEN ] untuk Melompat!</p>
+
+    <div id="gameArea" onclick="jump()">
+        <div id="scoreBoard">Skor: <span id="score">0</span></div>
+        <div id="ruby">👧</div>
+        <div id="choco">🧸</div>
+        <div id="obstacle">⚡</div>
+        <div id="ground"></div>
+
+        <!-- Layar Game Over -->
+        <div id="gameOverScreen">
+            <h2>Game Over! 💔</h2>
+            <p style="color: #ff99c8; margin-top: 5px;">Ruby menabrak rintangan!</p>
+            <button id="restartBtn" onclick="resetGame()">Main Lagi</button>
+        </div>
+    </div>
+
+    <script>
+        const ruby = document.getElementById('ruby');
+        const obstacle = document.getElementById('obstacle');
+        const choco = document.getElementById('choco');
+        const scoreDisplay = document.getElementById('score');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+
+        let isJumping = false;
+        let score = 0;
+        let gameSpeed = 5;
+        let obstacleX = 800;
+        let chocoX = 1100; // Posisi awal Choco dibelakang rintangan
+        let rubyY = 40;
+        let isGameOver = false;
+
+        // Fitur Lompat Ruby
+        function jump() {
+            if (isJumping || isGameOver) return;
+            isJumping = true;
+            let upInterval = setInterval(() => {
+                if (rubyY >= 160) {
+                    clearInterval(upInterval);
+                    // Turun kembali
+                    let downInterval = setInterval(() => {
+                        if (rubyY <= 40) {
+                            clearInterval(downInterval);
+                            isJumping = false;
+                        }
+                        rubyY -= 6;
+                        ruby.style.bottom = rubyY + 'px';
+                    }, 15);
+                }
+                rubyY += 6;
+                ruby.style.bottom = rubyY + 'px';
+            }, 15);
+        }
+
+        // Jalannya Game (Looping utama)
+        function gameLoop() {
+            if (isGameOver) return;
+
+            // 1. Pergerakan Rintangan (Petir/Kiki)
+            obstacleX -= gameSpeed;
+            if (obstacleX < -40) {
+                obstacleX = 800 + Math.random() * 200; // Muncul lagi dari kanan secara acak
+                score += 5; // Lewatin musuh dapet skor
+                scoreDisplay.innerText = score;
+                if(gameSpeed < 12) gameSpeed += 0.3; // Game makin lama makin cepat
+            }
+            obstacle.style.left = obstacleX + 'px';
+
+            // 2. Pergerakan Choco (Teddy Bear untuk tambahan poin)
+            chocoX -= gameSpeed;
+            if (chocoX < -40) {
+                chocoX = 900 + Math.random() * 500;
+            }
+            choco.style.left = chocoX + 'px';
+
+            // 3. Deteksi Tabrakan Ruby dengan Rintangan (Hitbox)
+            if (obstacleX > 80 && obstacleX < 125 && rubyY < 75) {
+                endGame();
+            }
+
+            // 4. Deteksi Ruby mengambil Choco 🧸
+            if (chocoX > 80 && chocoX < 125 && rubyY > 60 && rubyY < 140) {
+                score += 10; // Ambil Choco dapet bonus skor besar!
+                scoreDisplay.innerText = score;
+                chocoX = -50; // Hilangkan sementara
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Game Over
+        function endGame() {
+            isGameOver = true;
+            gameOverScreen.style.display = 'flex';
+        }
+
+        // Reset Game
+        function resetGame() {
+            isGameOver = false;
+            score = 0;
+            gameSpeed = 5;
+            obstacleX = 800;
+            chocoX = 1100;
+            rubyY = 40;
+            ruby.style.bottom = '40px';
+            scoreDisplay.innerText = score;
+            gameOverScreen.style.display = 'none';
+            gameLoop();
+        }
+
+        // Listener Tombol Spasi untuk PC/Laptop
+        document.addEventListener('keydown', function(event) {
+            if (event.code === 'Space') {
+                jump();
+            }
+        });
+
+        // Jalankan game pertama kali
+        gameLoop();
+    </script>
+</body>
+</html>
